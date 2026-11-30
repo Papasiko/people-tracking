@@ -14,27 +14,35 @@ The application reads a video file, detects the person class, and uses the botto
 - Duplicate count prevention for IDs already counted
 - Bounding-box and foot-point visualization
 - Live count and counting-line overlay
-- Unit tests for line-crossing edge cases
+- Clear validation errors for missing video or model files
+- Configurable video and model paths through command-line arguments
+- Unit tests for line-crossing and input-validation edge cases
+- GitHub Actions workflow that runs unit tests on pushes and pull requests
 - Custom BoT-SORT configuration file included for future tracker tuning
 
 ## Project structure
 
 ```text
 people-tracking/
-├── counting_line.py       # Isolated line-crossing logic
-├── main.py                # Video processing, tracking, and counting
+├── .github/
+│   └── workflows/
+│       └── tests.yml           # Automated unit tests
+├── counting_line.py            # Isolated line-crossing logic
+├── input_validation.py         # Input file validation helpers
+├── main.py                     # Video processing, tracking, and CLI
 ├── tests/
-│   └── test_counting_line.py
-├── yolo11n.pt              # YOLO11 nano model weights
-├── botsort_custom.yaml     # Custom BoT-SORT settings (not currently passed by main.py)
-├── requirements.txt        # Python dependencies
+│   ├── test_counting_line.py
+│   └── test_input_validation.py
+├── yolo11n.pt                  # YOLO11 nano model weights
+├── botsort_custom.yaml         # Custom BoT-SORT settings (not currently passed by main.py)
+├── requirements.txt            # Python dependencies
 └── videos/
-    └── input.mp4           # Default input video
+    └── input.mp4               # Default input video
 ```
 
 ## Requirements
 
-- Python
+- Python 3.10 or newer
 - A working desktop environment for the OpenCV preview window
 
 Install dependencies from the repository root:
@@ -51,21 +59,27 @@ From the repository root:
 python main.py
 ```
 
-The script opens `videos/input.mp4`, loads `yolo11n.pt`, and displays a window named **Video**. Press **Q** while the preview window is focused to stop processing.
+By default, the script opens `videos/input.mp4`, loads `yolo11n.pt`, and displays a window named **Video**. Press **Q** while the preview window is focused to stop processing.
 
-To use another video, update the `cv2.VideoCapture("videos/input.mp4")` path in `main.py`.
+You can provide a different video or model path:
+
+```bash
+python main.py --video path/to/video.mp4 --model path/to/model.pt
+```
+
+The program validates both paths before starting and reports which required input is missing.
 
 ## Automated tests
 
-The line-crossing function is kept in a small standalone module so it can be tested without loading the YOLO model or opening a webcam.
+The line-crossing and input-validation helpers are kept independent of YOLO and OpenCV, so the unit tests can run without downloading model weights or opening a camera.
 
-Run the tests with Python's built-in `unittest` runner:
+Run all tests with Python's built-in `unittest` runner:
 
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-The test suite covers valid vertical and diagonal crossings, both line endpoints, crossings outside the visible segment, upward movement, and movement that does not cross the line.
+GitHub Actions runs this command automatically on pushes and pull requests targeting `main`.
 
 ## Counting logic
 
@@ -80,7 +94,7 @@ The counting line is drawn from `(600, 500)` to `(1000, 500)`. The current imple
 
 ## Configuration and limitations
 
-- The input path, model path, and counting-line coordinates are currently hard-coded.
+- The default video path, model path, and counting-line coordinates are configurable in code or through the command line for the input files.
 - The included `botsort_custom.yaml` is not currently supplied to `model.track()`; the script therefore uses the tracker default selected by the installed Ultralytics version.
 - Counts depend on stable tracking IDs. Occlusion, crowded scenes, fast movement, or tracker ID switches can affect results.
 - The current logic does not count people moving in the opposite direction.
@@ -89,8 +103,7 @@ The counting line is drawn from `(600, 500)` to `(1000, 500)`. The current imple
 
 ## Next improvements
 
-- Make the video, model, and line coordinates configurable
+- Make the counting-line coordinates configurable
 - Support both entry and exit directions
 - Export timestamped counting events to CSV
-- Add command-line options
 - Add end-to-end tests using short sample videos
